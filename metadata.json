@@ -1,0 +1,6 @@
+{
+  "name": "건설 원부자재 가격 대시보드",
+  "description": "건설 원부자재(알루미늄, 동, 철광석, 두바이유, 브렌트유, 환율) 가격 추이를 확인하는 대시보드",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
