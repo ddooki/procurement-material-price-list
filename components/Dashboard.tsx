@@ -47,6 +47,8 @@ const TABS = [
 ] as const;
 
 const defaultSteelRawData = [
+  { date: "2026.07.10", rebarStandard: 1002000, rebarMarket: 890000, hBeam: 1190000, steelPlate: 980000 },
+  { date: "2026.07.03", rebarStandard: 1002000, rebarMarket: 880000, hBeam: 1190000, steelPlate: 970000 },
   { date: "2026.06.26", rebarStandard: 978000, rebarMarket: 875000, hBeam: 1190000, steelPlate: 960000 },
   { date: "2026.06.19", rebarStandard: 978000, rebarMarket: 880000, hBeam: 1190000, steelPlate: 960000 },
   { date: "2026.06.12", rebarStandard: 978000, rebarMarket: 890000, hBeam: 1170000, steelPlate: 960000 },
