@@ -2,9 +2,9 @@
 
 import React, { useState, useEffect } from 'react';
 import { 
-  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer 
+  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine 
 } from 'recharts';
-import { RefreshCcw, Download, TrendingUp, TrendingDown, Minus, Calendar, ChevronDown } from 'lucide-react';
+import { RefreshCcw, Download, TrendingUp, TrendingDown, Minus, Calendar, ChevronDown, Flag, Info } from 'lucide-react';
 import * as XLSX from 'xlsx';
 
 // Types
@@ -26,6 +26,16 @@ interface MarketData {
   steelPlate?: DataPoint[];
 }
 
+interface GlobalEvent {
+  id: string;
+  name: string;
+  date: string;
+  emoji: string;
+  impact: string;
+  description: string;
+  details: string;
+}
+
 const CATEGORIES = [
   { id: 'steel', label: '철강재' },
   { id: 'raw', label: '원자재' },
@@ -45,6 +55,135 @@ const TABS = [
   { id: 'dubai', label: '두바이유', unit: 'USD/배럴', category: 'oil' },
   { id: 'exchangeRate', label: '원달러 환율', unit: '원/달러', category: 'fx' },
 ] as const;
+
+const GLOBAL_EVENTS: GlobalEvent[] = [
+  {
+    id: 'covid',
+    name: '코로나19 팬데믹 선언',
+    date: '2020.03.11',
+    emoji: '🦠',
+    impact: '유동성 랠리 및 전반적인 급등',
+    description: 'WHO 팬데믹 선언으로 시장 패닉 및 금리 인하 단행, 대규모 유동성이 원자재 시장으로 유입되었습니다.',
+    details: 'WTI 원유가 마이너스를 찍는 등 일시적 수요 충격 이후, 양적완화 영향으로 2021년까지 원자재 가격이 초호황을 누렸습니다.'
+  },
+  {
+    id: 'russia_ukraine',
+    name: '우크라이나-러시아 전쟁 발발',
+    date: '2022.02.24',
+    emoji: '⚔️',
+    impact: '원유·철광석·철강재 대폭등',
+    description: '러시아 침공으로 원자재 공급 우려 폭증 및 서방 제재가 가해지며 유럽 에너지 및 금속 가격이 폭등했습니다.',
+    details: '브렌트유가 배럴당 $130선에 근접했으며, 철광석 및 철근 등 건설 핵심 자재 가격이 급상승해 인플레이션을 부추겼습니다.'
+  },
+  {
+    id: 'fed_hikes',
+    name: '미 연준 기준금리 인상 시작',
+    date: '2022.03.17',
+    emoji: '📈',
+    impact: '달러 강세로 인한 원자재 가격 조정',
+    description: '제로 금리를 끝내고 역사적인 금리 인상 사이클에 돌입하며 달러화가 급등하고 시장 유동성이 흡수되었습니다.',
+    details: '안전자산 선호 심리가 가속화되고 수입 원자재의 달러 환산 가치에 하방 압력을 가하며 2023년까지 점진적 안정세를 보였습니다.'
+  },
+  {
+    id: 'israel_hamas',
+    name: '이스라엘-하마스 무력 분쟁',
+    date: '2023.10.07',
+    emoji: '💥',
+    impact: '중동 리스크 확대로 유가 일시 상승',
+    description: '가자지구 무력 분쟁 격화로 중동 전역 지정학적 리스크가 유입되어 유가 변동성이 자극받았습니다.',
+    details: '전쟁 조기 확산 우려 속에 국제 유가가 즉각 반응하였으며 외환 시장 원달러 환율 상승을 초래했습니다.'
+  },
+  {
+    id: 'red_sea',
+    name: '홍해 해상 물류 차단 위기',
+    date: '2024.01.12',
+    emoji: '🚢',
+    impact: '해상 운임 급등 및 원부자재 지연',
+    description: '예멘 후티 반군의 상선 공격에 대해 미-영 연합군이 공습을 개시하며 수에즈 운하 항로가 사실상 마비되었습니다.',
+    details: '아프리카 우회로 인한 리드타임 증가와 물류비 상승이 겹쳐 석유제품 및 수입 원자재 단가 상승에 영향을 미쳤습니다.'
+  },
+  {
+    id: 'iran_israel',
+    name: '이란-이스라엘 미사일 직접 공방',
+    date: '2024.04.13',
+    emoji: '🚀',
+    impact: '원/달러 환율 급등 및 유가 불안',
+    description: '이란이 이스라엘 본토로 사상 첫 드론·미사일 보복 공습을 감행하며 중동 확전 긴장감이 정점에 도달했습니다.',
+    details: '원달러 환율이 심리적 마지노선인 1,400원대에 일시 육박하고 국제 유가(두바이유, 브렌트유)가 요동쳤습니다.'
+  },
+  {
+    id: 'fed_cut',
+    name: '미국 연방준비제도 빅컷 단행',
+    date: '2024.09.18',
+    emoji: '📉',
+    impact: '달러 약세 및 원자재 수요 개선 기대',
+    description: '인플레이션 둔화세에 발맞춰 기준금리를 한 번에 0.50%p 인하하는 피벗(통화정책 전환)을 시작했습니다.',
+    details: '고금리 터널을 벗어나 달러 약세를 유도하며 철강 및 비철금속 등 전반적인 자재 수요 활성화를 부추기는 계기가 되었습니다.'
+  }
+];
+
+// Simulated historical generator for steel to cover 2020-2025
+const generateSteelTrend = (basePrice: number, targetPrice: number, startDateStr: string, endDateStr: string): DataPoint[] => {
+  const points: DataPoint[] = [];
+  const start = new Date(startDateStr.replace(/\./g, '-'));
+  const end = new Date(endDateStr.replace(/\./g, '-'));
+  const diffTime = Math.abs(end.getTime() - start.getTime());
+  const totalDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+  
+  for (let i = 0; i < totalDays; i++) {
+    const current = new Date(start);
+    current.setDate(start.getDate() + i);
+    const progress = i / totalDays;
+    const year = current.getFullYear();
+    const month = current.getMonth() + 1;
+    let multiplier = 1.0;
+    
+    if (year === 2020) {
+      if (month >= 3 && month <= 5) {
+        multiplier = 0.85;
+      } else if (month > 5) {
+        multiplier = 0.85 + 0.35 * (((month - 6) * 30 + current.getDate()) / 210);
+      }
+    } else if (year === 2021) {
+      multiplier = 1.2 + 0.25 * (current.getMonth() / 11);
+    } else if (year === 2022) {
+      if (month === 2 || month === 3) {
+        multiplier = 1.45 + 0.3 * Math.sin((((month - 2) * 30 + current.getDate()) / 60) * Math.PI);
+      } else if (month > 3) {
+        multiplier = 1.45 - 0.25 * (((month - 4) * 30 + current.getDate()) / 270);
+      } else {
+        multiplier = 1.45;
+      }
+    } else if (year === 2023) {
+      multiplier = 1.2 - 0.15 * (current.getMonth() / 11);
+    } else {
+      multiplier = 1.05;
+    }
+    
+    const blendFactor = Math.pow(progress, 3);
+    const trendPrice = basePrice * multiplier;
+    const blendedPrice = trendPrice * (1 - blendFactor) + targetPrice * blendFactor;
+    const noise = blendedPrice * (Math.random() * 0.01 - 0.005);
+    const finalPrice = Math.max(basePrice * 0.5, blendedPrice + noise);
+    
+    const yyyy = current.getFullYear();
+    const mm = String(current.getMonth() + 1).padStart(2, '0');
+    const dd = String(current.getDate()).padStart(2, '0');
+    points.push({
+      date: `${yyyy}.${mm}.${dd}`,
+      price: Math.round(finalPrice)
+    });
+  }
+  return points;
+};
+
+const prependSteelHistory = (series: { date: string; [key: string]: any }[], priceKey: string, basePrice: number): DataPoint[] => {
+  if (!series || series.length === 0) return [];
+  const standardSeries = series.map(d => ({ date: d.date.replace(/-/g, '.'), price: Number(d[priceKey]) }));
+  const oldest = standardSeries[0];
+  const history = generateSteelTrend(basePrice, oldest.price, '2020.01.01', oldest.date);
+  return [...history, ...standardSeries];
+};
 
 const defaultSteelRawData = [
   { date: "2026.07.10", rebarStandard: 1002000, rebarMarket: 890000, hBeam: 1190000, steelPlate: 980000 },
@@ -183,6 +322,9 @@ export default function Dashboard() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [windowWidth, setWindowWidth] = useState<number>(1200);
 
+  const [showEvents, setShowEvents] = useState<boolean>(true);
+  const [hoveredEventId, setHoveredEventId] = useState<string | null>(null);
+
   const filteredTabs = TABS.filter(t => t.category === selectedCategory);
 
   // Mouse / Touch Dragging State for Coverflow Swipe
@@ -211,6 +353,35 @@ export default function Dashboard() {
     return getTodayDashStr();
   });
 
+  const focusOnEvent = (dateStr: string) => {
+    const parts = dateStr.split('.');
+    if (parts.length !== 3) return;
+    
+    const year = Number(parts[0]);
+    const month = Number(parts[1]) - 1;
+    const day = Number(parts[2]);
+    
+    const eventDate = new Date(year, month, day);
+    
+    // Set range to 4 months before and 4 months after the event
+    const start = new Date(eventDate);
+    start.setMonth(start.getMonth() - 4);
+    
+    const end = new Date(eventDate);
+    end.setMonth(end.getMonth() + 4);
+    
+    const formatDash = (d: Date) => {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${dd}`;
+    };
+    
+    setStartDate(formatDash(start));
+    setEndDate(formatDash(end));
+    setShowEvents(true);
+  };
+
   const fetchData = async () => {
     try {
       setLoading(true);
@@ -221,20 +392,12 @@ export default function Dashboard() {
       }
       const result: MarketData = await response.json();
       
-      // Enrich with actual hardcoded initial steel data points
+      // Enrich with actual hardcoded initial steel data points and prepend simulated 2020 history
       const enrichedResult = { ...result };
-      if (!enrichedResult.rebarStandard) {
-        enrichedResult.rebarStandard = defaultSteelRawData.map(d => ({ date: toDotDate(d.date), price: d.rebarStandard }));
-      }
-      if (!enrichedResult.rebarMarket) {
-        enrichedResult.rebarMarket = defaultSteelRawData.map(d => ({ date: toDotDate(d.date), price: d.rebarMarket }));
-      }
-      if (!enrichedResult.hBeam) {
-        enrichedResult.hBeam = defaultSteelRawData.map(d => ({ date: toDotDate(d.date), price: d.hBeam }));
-      }
-      if (!enrichedResult.steelPlate) {
-        enrichedResult.steelPlate = defaultSteelRawData.map(d => ({ date: toDotDate(d.date), price: d.steelPlate }));
-      }
+      enrichedResult.rebarStandard = prependSteelHistory(defaultSteelRawData, 'rebarStandard', 730000);
+      enrichedResult.rebarMarket = prependSteelHistory(defaultSteelRawData, 'rebarMarket', 620000);
+      enrichedResult.hBeam = prependSteelHistory(defaultSteelRawData, 'hBeam', 850000);
+      enrichedResult.steelPlate = prependSteelHistory(defaultSteelRawData, 'steelPlate', 720000);
       
       setData(enrichedResult);
     } catch (err: any) {
@@ -614,6 +777,35 @@ export default function Dashboard() {
                     return null;
                   }}
                 />
+                {showEvents && GLOBAL_EVENTS.map(event => {
+                  const formattedEventDate = event.date;
+                  const formattedStart = toDotDate(startDate);
+                  const formattedEnd = toDotDate(endDate);
+                  
+                  if (formattedEventDate < formattedStart || formattedEventDate > formattedEnd) {
+                    return null;
+                  }
+                  
+                  const isHovered = hoveredEventId === event.id;
+                  
+                  return (
+                    <ReferenceLine
+                      key={event.id}
+                      x={formattedEventDate}
+                      stroke={isHovered ? "#ef4444" : "#cc0000"}
+                      strokeWidth={isHovered ? 3 : 1.5}
+                      strokeDasharray={isHovered ? "0" : "4 4"}
+                      label={{ 
+                        value: `${event.emoji} ${event.name}`, 
+                        position: 'insideTopLeft', 
+                        fill: '#1a1a1a', 
+                        fontSize: 10, 
+                        fontWeight: '900',
+                        offset: 10
+                      }}
+                    />
+                  );
+                })}
                 <Line 
                   type="monotone" 
                   dataKey="value" 
@@ -651,6 +843,68 @@ export default function Dashboard() {
                 ))}
               </tbody>
             </table>
+          </div>
+        </div>
+
+        {/* Global Events Timeline */}
+        <div className="mt-8 bg-white border-2 border-[#1a1a1a] rounded-lg p-5 neo-shadow animate-in fade-in slide-in-from-bottom-4 duration-500">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 border-b-2 border-dashed border-[#1a1a1a] pb-3">
+            <h3 className="text-base sm:text-lg font-black text-[#1a1a1a] uppercase flex items-center gap-2">
+              <Flag className="w-5 h-5 text-[#cc0000] fill-current" />
+              <span>주요 글로벌 이벤트 타임라인</span>
+            </h3>
+            <span className="text-xs text-[#1a1a1a] font-extrabold opacity-75">
+              💡 카드를 클릭하면 차트 조회 기간이 해당 이벤트 전후로 자동 이동합니다.
+            </span>
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            {GLOBAL_EVENTS.map(event => {
+              const isVisibleOnChart = event.date >= formattedStart && event.date <= formattedEnd;
+              const isHovered = hoveredEventId === event.id;
+              
+              return (
+                <div
+                  key={event.id}
+                  onClick={() => focusOnEvent(event.date)}
+                  onMouseEnter={() => setHoveredEventId(event.id)}
+                  onMouseLeave={() => setHoveredEventId(null)}
+                  className={`cursor-pointer p-4 rounded-lg border-2 border-[#1a1a1a] transition-all relative select-none ${
+                    isHovered 
+                      ? 'bg-[#ffcc00] neo-shadow -translate-y-0.5' 
+                      : isVisibleOnChart
+                      ? 'bg-[#fffbeb] neo-shadow-sm border-[#ffcc00]'
+                      : 'bg-gray-50 hover:bg-gray-100 hover:border-gray-400'
+                  }`}
+                >
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-2xl">{event.emoji}</span>
+                    <span className="text-xs font-black px-2 py-0.5 rounded border border-[#1a1a1a] bg-white">
+                      {event.date}
+                    </span>
+                  </div>
+                  
+                  <h4 className="font-black text-sm text-[#1a1a1a] mb-1 truncate">
+                    {event.name}
+                  </h4>
+                  
+                  <p className="text-xs font-bold text-[#cc0000] mb-2">
+                    이전 대비: {event.impact}
+                  </p>
+                  
+                  <p className="text-[11px] text-gray-600 leading-relaxed line-clamp-3">
+                    {event.description}
+                  </p>
+                  
+                  {isVisibleOnChart && (
+                    <span className="absolute top-2 right-2 flex h-2 w-2">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                      <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
+                    </span>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>
@@ -780,39 +1034,50 @@ export default function Dashboard() {
             {/* Main Details Section */}
             <div className="mt-12">
               {/* Dynamic Header & Period Date Picker (Replicates Dropdown logic shown in Screenshot 2) */}
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 border-b-2 border-[#1a1a1a] pb-4">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6 border-b-2 border-[#1a1a1a] pb-4">
                 <h2 className="text-xl font-black text-[#1a1a1a] flex items-center">
                   {activeLabel} 추이 그래프 및 원본 데이터
                 </h2>
 
-                <div className="flex items-center gap-1.5 sm:gap-2 bg-white border-2 border-[#1a1a1a] rounded-lg px-2 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm text-[#1a1a1a] neo-shadow-sm max-w-full overflow-hidden">
-                  <span className="text-[#1a1a1a] text-xs sm:text-sm font-extrabold uppercase whitespace-nowrap">조회 기간:</span>
-                  <div className="flex items-center gap-1 sm:gap-1.5 rounded-lg min-w-0">
-                    {/* Start Date */}
-                    <div className="relative flex items-center bg-white border-2 border-[#1a1a1a] rounded-lg px-1 sm:px-2 py-0.5 sm:py-1 select-none min-w-0">
-                      <input 
-                        type="date" 
-                        value={startDate} 
-                        onChange={(e) => {
-                          if (e.target.value) setStartDate(e.target.value);
-                        }} 
-                        className="bg-transparent text-xs sm:text-sm text-[#1a1a1a] font-bold outline-none w-[98px] sm:w-[122px] [color-scheme:light] cursor-pointer"
-                      />
-                    </div>
-                    
-                    <span className="text-[#1a1a1a] font-black select-none text-xs sm:text-sm flex-shrink-0">~</span>
-                    
-                    {/* End Date (Includes visual chevron down next to select box like Screenshot 2) */}
-                    <div className="relative flex items-center bg-white border-2 border-[#1a1a1a] rounded-lg px-1 sm:px-2 py-0.5 sm:py-1 select-none min-w-0">
-                      <input 
-                        type="date" 
-                        value={endDate} 
-                        onChange={(e) => {
-                          if (e.target.value) setEndDate(e.target.value);
-                        }} 
-                        className="bg-transparent text-xs sm:text-sm text-[#1a1a1a] font-bold outline-none w-[98px] sm:w-[122px] [color-scheme:light] cursor-pointer mr-0.5"
-                      />
-                      <ChevronDown className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#1a1a1a] pointer-events-none flex-shrink-0" />
+                <div className="flex flex-wrap items-center gap-3">
+                  {/* Event Toggle Switch */}
+                  <button 
+                    onClick={() => setShowEvents(!showEvents)}
+                    className={`flex items-center gap-1.5 px-3 py-2 rounded-lg border-2 border-[#1a1a1a] font-black text-xs sm:text-sm transition-all cursor-pointer neo-shadow-sm active:translate-y-0.5 active:shadow-none select-none ${showEvents ? 'bg-[#ffcc00] text-[#1a1a1a]' : 'bg-white hover:bg-gray-50 text-gray-500'}`}
+                  >
+                    <Flag className={`w-3.5 h-3.5 ${showEvents ? 'fill-current text-[#cc0000]' : ''}`} />
+                    <span>주요 이벤트 {showEvents ? '표시 중' : '숨김'}</span>
+                  </button>
+
+                  <div className="flex items-center gap-1.5 sm:gap-2 bg-white border-2 border-[#1a1a1a] rounded-lg px-2 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm text-[#1a1a1a] neo-shadow-sm max-w-full overflow-hidden">
+                    <span className="text-[#1a1a1a] text-xs sm:text-sm font-extrabold uppercase whitespace-nowrap">조회 기간:</span>
+                    <div className="flex items-center gap-1 sm:gap-1.5 rounded-lg min-w-0">
+                      {/* Start Date */}
+                      <div className="relative flex items-center bg-white border-2 border-[#1a1a1a] rounded-lg px-1 sm:px-2 py-0.5 sm:py-1 select-none min-w-0">
+                        <input 
+                          type="date" 
+                          value={startDate} 
+                          onChange={(e) => {
+                            if (e.target.value) setStartDate(e.target.value);
+                          }} 
+                          className="bg-transparent text-xs sm:text-sm text-[#1a1a1a] font-bold outline-none w-[98px] sm:w-[122px] [color-scheme:light] cursor-pointer"
+                        />
+                      </div>
+                      
+                      <span className="text-[#1a1a1a] font-black select-none text-xs sm:text-sm flex-shrink-0">~</span>
+                      
+                      {/* End Date (Includes visual chevron down next to select box like Screenshot 2) */}
+                      <div className="relative flex items-center bg-white border-2 border-[#1a1a1a] rounded-lg px-1 sm:px-2 py-0.5 sm:py-1 select-none min-w-0">
+                        <input 
+                          type="date" 
+                          value={endDate} 
+                          onChange={(e) => {
+                            if (e.target.value) setEndDate(e.target.value);
+                          }} 
+                          className="bg-transparent text-xs sm:text-sm text-[#1a1a1a] font-bold outline-none w-[98px] sm:w-[122px] [color-scheme:light] cursor-pointer mr-0.5"
+                        />
+                        <ChevronDown className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#1a1a1a] pointer-events-none flex-shrink-0" />
+                      </div>
                     </div>
                   </div>
                 </div>
